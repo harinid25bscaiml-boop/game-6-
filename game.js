@@ -723,14 +723,56 @@
     ctx.arc(0, 0, r * 1.45, 0, Math.PI * 2);
     ctx.fill();
 
-    // Inner counter-rotating gyroscope ring
+    // Inner counter-rotating gyroscope ring (Ring 2)
+    const innerR = r * 0.62;
     ctx.save();
     ctx.rotate(gyro.innerAngle);
-    ctx.strokeStyle = "rgba(120, 232, 224, 0.35)";
-    ctx.lineWidth = 3;
-    ctx.setLineDash([12, 10]);
+    ctx.strokeStyle = "#4ef2d2";
+    ctx.lineWidth = 6;
+    ctx.shadowColor = "rgba(78, 242, 210, 0.55)";
+    ctx.shadowBlur = 10;
     ctx.beginPath();
-    ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2);
+    ctx.arc(0, 0, innerR, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Fine brass accent ring inside Ring 2
+    ctx.strokeStyle = "rgba(255, 209, 102, 0.72)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([14, 10]);
+    ctx.beginPath();
+    ctx.arc(0, 0, innerR - 6, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Pivot nodes on the inner gimbal ring
+    ctx.fillStyle = "#ffd166";
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * innerR, Math.sin(a) * innerR, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Central rotating mechanism (4-spoke coral-brass hub)
+    ctx.save();
+    ctx.rotate(-gyro.innerAngle * 1.8);
+    ctx.strokeStyle = "rgba(255, 209, 102, 0.85)";
+    ctx.lineWidth = 3.5;
+    ctx.lineCap = "round";
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 14, Math.sin(a) * 14);
+      ctx.lineTo(Math.cos(a) * (innerR - 9), Math.sin(a) * (innerR - 9));
+      ctx.stroke();
+    }
+    // Mechanism rotor ring
+    ctx.strokeStyle = "#ff9f7f";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 24, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
 
