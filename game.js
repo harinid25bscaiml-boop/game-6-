@@ -98,7 +98,7 @@
     pulse: 0,
   };
 
-  // Tilting balance platform (Phase 11 & 12)
+  // Tilting balance platform (Phase 11, 12 & 13)
   const platform = {
     tilt: 0,
     angularVel: 0,
@@ -106,6 +106,8 @@
     joltTimer: 4.5,
     joltForce: 0,
     joltFlash: 0,
+    stabilizeCharge: 0,
+    stabilizedFlash: 0,
   };
 
   // Entities
@@ -294,6 +296,8 @@
     platform.joltTimer = 4.5;
     platform.joltForce = 0;
     platform.joltFlash = 0;
+    platform.stabilizeCharge = 0;
+    platform.stabilizedFlash = 0;
     updateHUD();
   }
 
@@ -434,6 +438,35 @@
 
       const minInterval = Math.max(2.4, 3.8 - elapsed * 0.015);
       platform.joltTimer = minInterval + Math.random() * 2.5;
+    }
+
+    // Stabilization system: correct gyroscope adjustments steady the platform (Phase 13)
+    platform.stabilizedFlash = Math.max(0, platform.stabilizedFlash - dt * 2.0);
+    const counteringTilt = Math.abs(platform.tilt) > 0.06 && platform.tilt * gyro.angularVel < -0.04;
+    if (counteringTilt) {
+      // Counter-steering actively cancels jolt force and steadies angular velocity
+      platform.joltForce *= Math.pow(0.02, dt);
+      platform.angularVel *= Math.pow(0.15, dt);
+      platform.stabilizeCharge = Math.min(1, platform.stabilizeCharge + dt * 0.55);
+    } else if (Math.abs(platform.tilt) < 0.09) {
+      // Holding the platform level charges stabilization
+      platform.stabilizeCharge = Math.min(1, platform.stabilizeCharge + dt * 0.35);
+    } else {
+      platform.stabilizeCharge = Math.max(0, platform.stabilizeCharge - dt * 0.25);
+    }
+
+    if (platform.stabilizeCharge >= 1) {
+      platform.stabilizeCharge = 0;
+      platform.stabilizedFlash = 1;
+      platform.joltForce = 0;
+      score += 25 * combo;
+      if (score > bestScore) bestScore = score;
+      if (stability < MAX_STABILITY) stability += 1;
+
+      const platY = Math.min(height - 74, centerY + gyro.radius + 78);
+      spawnBurst(centerX + platform.xOffset, platY - 6, "#4ef2d2", 16, 140);
+      playTone(540, 0.2, "sine", 0.08, 860);
+      updateHUD();
     }
 
     // Spawn orbs
@@ -1033,7 +1066,10 @@
 
     // Main coral-slate platform beam
     const beamGrad = ctx.createLinearGradient(0, -platH / 2, 0, platH / 2);
-    beamGrad.addColorStop(0, platform.joltFlash > 0.2 ? "#ff7b6b" : "#1d6f8a");
+    beamGrad.addColorStop(
+      0,
+      platform.joltFlash > 0.2 ? "#ff7b6b" : platform.stabilizedFlash > 0.2 ? "#4ef2d2" : "#1d6f8a"
+    );
     beamGrad.addColorStop(0.5, "#0f4c66");
     beamGrad.addColorStop(1, "#08293b");
     ctx.fillStyle = beamGrad;
@@ -1052,6 +1088,20 @@
     ctx.moveTo(-platW * 0.4, -platH / 2 + 2);
     ctx.lineTo(platW * 0.4, -platH / 2 + 2);
     ctx.stroke();
+
+    // Stabilization charge bar beneath the platform
+    if (platform.stabilizeCharge > 0.02) {
+      const barW = platW * 0.65;
+      ctx.fillStyle = "rgba(8, 41, 59, 0.7)";
+      ctx.beginPath();
+      ctx.roundRect(-barW / 2, platH / 2 + 6, barW, 5, 3);
+      ctx.fill();
+
+      ctx.fillStyle = platform.stabilizedFlash > 0.2 ? "#e8fffb" : "#4ef2d2";
+      ctx.beginPath();
+      ctx.roundRect(-barW / 2, platH / 2 + 6, barW * platform.stabilizeCharge, 5, 3);
+      ctx.fill();
+    }
 
     // Sliding balance indicator node driven by platform tilt
     const indicatorX = Math.max(-platW * 0.36, Math.min(platW * 0.36, Math.sin(tilt) * platW * 0.72));
