@@ -128,6 +128,16 @@
     { angle: Math.PI, vel: 0, color: "#ff6b8b", core: "#ffe4ec", symbol: "−" },
   ];
 
+  // Level 1 practice objective (Phase 18)
+  const level1Objective = {
+    totalRotation: 0,
+    rotationGoal: 3.0,
+    stabilizations: 0,
+    stabilizeGoal: 3,
+    completed: false,
+    completeFlash: 0,
+  };
+
   // Entities
   let orbs = [];
   let particles = [];
@@ -339,6 +349,10 @@
     platform.joltFlash = 0;
     platform.stabilizeCharge = 0;
     platform.stabilizedFlash = 0;
+    level1Objective.totalRotation = 0;
+    level1Objective.stabilizations = 0;
+    level1Objective.completed = false;
+    level1Objective.completeFlash = 0;
     railNodes[0].angle = 0;
     railNodes[0].vel = 0;
     railNodes[1].angle = Math.PI;
@@ -440,6 +454,14 @@
 
     gyro.angularVel = Math.max(-maxAngularVel, Math.min(maxAngularVel, gyro.angularVel));
     gyro.angle = normalizeAngle(gyro.angle + gyro.angularVel * dt);
+
+    // Track Level 1 rotation practice (Phase 18)
+    if (currentLevel === 1 && !level1Objective.completed) {
+      level1Objective.totalRotation += Math.abs(gyro.angularVel) * dt;
+      level1Objective.completeFlash = Math.max(0, level1Objective.completeFlash - dt);
+    } else if (level1Objective.completeFlash > 0) {
+      level1Objective.completeFlash = Math.max(0, level1Objective.completeFlash - dt);
+    }
 
     // Inner ring smoothly eases into counter-rotation with player spin
     const targetInnerVel = -(1.2 + combo * 0.08) - gyro.angularVel * 0.65;
@@ -556,6 +578,22 @@
       const platY = Math.min(height - 74, centerY + gyro.radius + 78);
       spawnBurst(centerX + platform.xOffset, platY - 6, "#4ef2d2", 16, 140);
       playTone(540, 0.2, "sine", 0.08, 860);
+
+      // Progress Level 1 stabilization objective (Phase 18)
+      if (currentLevel === 1 && !level1Objective.completed) {
+        level1Objective.stabilizations += 1;
+        if (
+          level1Objective.totalRotation >= level1Objective.rotationGoal &&
+          level1Objective.stabilizations >= level1Objective.stabilizeGoal
+        ) {
+          level1Objective.completed = true;
+          level1Objective.completeFlash = 3.0;
+          score += 100;
+          if (score > bestScore) bestScore = score;
+          spawnBurst(centerX, centerY, "#ffd166", 28, 210);
+          playTone(660, 0.35, "sine", 0.09, 990);
+        }
+      }
       updateHUD();
     }
 
@@ -1363,6 +1401,52 @@
     }
   }
 
+  function drawLevel1Objective() {
+    if (mode !== "playing" || currentLevel !== 1) return;
+    if (level1Objective.completed && level1Objective.completeFlash <= 0) return;
+
+    const rotDone = level1Objective.totalRotation >= level1Objective.rotationGoal;
+    const stabCount = Math.min(level1Objective.stabilizations, level1Objective.stabilizeGoal);
+    const stabDone = stabCount >= level1Objective.stabilizeGoal;
+
+    const boxW = 290;
+    const boxH = level1Objective.completed ? 40 : 54;
+    const bx = centerX - boxW / 2;
+    const by = 78;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(4, 25, 38, 0.72)";
+    ctx.strokeStyle = level1Objective.completed ? "#ffd166" : "rgba(78, 242, 210, 0.45)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, boxW, boxH, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    if (level1Objective.completed) {
+      ctx.fillStyle = "#ffd166";
+      ctx.font = "bold 13px system-ui, sans-serif";
+      ctx.fillText("★ LEVEL 1 COMPLETE! +100", centerX, by + boxH / 2);
+    } else {
+      ctx.font = "600 12px system-ui, sans-serif";
+      ctx.fillStyle = rotDone ? "#4ef2d2" : "#d8f3ff";
+      ctx.fillText(
+        `${rotDone ? "✓" : "○"} Rotate rings`,
+        centerX,
+        by + 18
+      );
+      ctx.fillStyle = stabDone ? "#4ef2d2" : "#d8f3ff";
+      ctx.fillText(
+        `${stabDone ? "✓" : "○"} Stabilize platform vs jolts (${stabCount}/${level1Objective.stabilizeGoal})`,
+        centerX,
+        by + 37
+      );
+    }
+    ctx.restore();
+  }
+
   function render() {
     ctx.save();
     if (shakeTime > 0) {
@@ -1377,6 +1461,7 @@
     drawTiltingPlatform();
     drawGyroscope();
     drawParticles();
+    drawLevel1Objective();
 
     ctx.restore();
   }
