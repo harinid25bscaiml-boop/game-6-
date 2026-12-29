@@ -753,6 +753,44 @@
       ctx.arc(Math.cos(a) * innerR, Math.sin(a) * innerR, 4.5, 0, Math.PI * 2);
       ctx.fill();
     }
+
+    // Two glowing energy nodes with different charge colors (orbiting inside Ring 2)
+    const nodeOrbit = innerR * 0.68;
+    const nodePulse = 1 + Math.sin(performance.now() * 0.006) * 0.14;
+    const energyNodes = [
+      { angle: 0, color: "#4ef2d2", core: "#e8fffb", symbol: "+" },
+      { angle: Math.PI, color: "#ff6b8b", core: "#ffe4ec", symbol: "−" },
+    ];
+    for (const node of energyNodes) {
+      const nx = Math.cos(node.angle) * nodeOrbit;
+      const ny = Math.sin(node.angle) * nodeOrbit;
+
+      // Outer energy halo
+      const nHalo = ctx.createRadialGradient(nx, ny, 2, nx, ny, 18 * nodePulse);
+      nHalo.addColorStop(0, node.color);
+      nHalo.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = nHalo;
+      ctx.beginPath();
+      ctx.arc(nx, ny, 18 * nodePulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Glowing node core
+      const nCore = ctx.createRadialGradient(nx - 2, ny - 2, 1, nx, ny, 8.5);
+      nCore.addColorStop(0, node.core);
+      nCore.addColorStop(0.55, node.color);
+      nCore.addColorStop(1, node.color);
+      ctx.fillStyle = nCore;
+      ctx.beginPath();
+      ctx.arc(nx, ny, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Charge sign indicator
+      ctx.fillStyle = "#041926";
+      ctx.font = "bold 11px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(node.symbol, nx, ny + 0.5);
+    }
     ctx.restore();
 
     // Central rotating mechanism (4-spoke coral-brass hub)
