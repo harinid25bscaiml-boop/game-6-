@@ -119,6 +119,8 @@
   // Entities
   let orbs = [];
   let particles = [];
+  let tideBarriers = [];
+  let tideTimer = 3.5;
   let bubbles = [];
   let seaPlants = [];
   let corals = [];
@@ -292,6 +294,8 @@
     spawnTimer = 0.6;
     orbs = [];
     particles = [];
+    tideBarriers = [];
+    tideTimer = 3.5;
     gyro.angle = -Math.PI / 2;
     gyro.angularVel = 0;
     gyro.innerAngularVel = 0;
@@ -532,11 +536,65 @@
       spawnTimer = interval;
     }
 
+    // Update tide barriers that appear and disappear (Phase 16)
+    tideTimer -= dt;
+    if (tideTimer <= 0 && tideBarriers.length < 2) {
+      const startAngle = Math.random() * Math.PI * 2;
+      tideBarriers.push({
+        angle: startAngle,
+        halfSpan: 0.38 + Math.random() * 0.22,
+        radiusOffset: 38 + Math.random() * 18,
+        age: 0,
+        duration: 5.5 + Math.random() * 2.5,
+        alpha: 0,
+        phase: Math.random() * Math.PI * 2,
+      });
+      tideTimer = Math.max(3.2, 6.0 - elapsed * 0.015) + Math.random() * 2.0;
+    }
+
+    for (let i = tideBarriers.length - 1; i >= 0; i--) {
+      const tb = tideBarriers[i];
+      tb.age += dt;
+      tb.phase += dt * 4.5;
+      const fadeIn = 0.8;
+      const fadeOut = 1.0;
+      if (tb.age < fadeIn) {
+        tb.alpha = tb.age / fadeIn;
+      } else if (tb.age > tb.duration - fadeOut) {
+        tb.alpha = Math.max(0, (tb.duration - tb.age) / fadeOut);
+      } else {
+        tb.alpha = 1;
+      }
+      if (tb.age >= tb.duration) {
+        tideBarriers.splice(i, 1);
+      }
+    }
+
     // Update orbs & check collision with coral ring
     for (let i = orbs.length - 1; i >= 0; i--) {
       const orb = orbs[i];
       orb.dist -= orb.speed * dt;
       orb.wobble += dt * 4;
+
+      // Check collision with active tide barriers (Phase 16)
+      let blockedByTide = false;
+      for (const tb of tideBarriers) {
+        if (tb.alpha < 0.35) continue;
+        const tbRadius = gyro.radius + tb.radiusOffset;
+        if (Math.abs(orb.dist - tbRadius) < 12) {
+          const angDiff = Math.abs(normalizeAngle(orb.angle - tb.angle));
+          if (angDiff <= tb.halfSpan) {
+            const hitX = centerX + Math.cos(orb.angle) * tbRadius;
+            const hitY = centerY + Math.sin(orb.angle) * tbRadius;
+            spawnBurst(hitX, hitY, "#7df9ff", 10, 110);
+            playTone(orb.type === "pearl" ? 280 : 340, 0.1, "sine", 0.045, 190);
+            orbs.splice(i, 1);
+            blockedByTide = true;
+            break;
+          }
+        }
+      }
+      if (blockedByTide) continue;
 
       if (orb.dist <= gyro.radius + orb.radius * 0.6) {
         const hitX = centerX + Math.cos(orb.angle) * gyro.radius;
@@ -1229,6 +1287,48 @@
     ctx.restore();
   }
 
+  function drawTideBarriers() {
+    for (const tb of tideBarriers) {
+      const r = gyro.radius + tb.radiusOffset;
+      const start = tb.angle - tb.halfSpan;
+      const end = tb.angle + tb.halfSpan;
+
+      ctx.save();
+      ctx.translate(centerX, centerY);
+      ctx.globalAlpha = tb.alpha;
+      ctx.lineCap = "round";
+
+      // Soft outer water-wall glow
+      ctx.strokeStyle = "rgba(80, 225, 255, 0.35)";
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, start, end);
+      ctx.stroke();
+
+      // Core shimmering tide barrier arc
+      ctx.strokeStyle = "#7df9ff";
+      ctx.lineWidth = 5;
+      ctx.shadowColor = "rgba(125, 249, 255, 0.85)";
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, start, end);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Animated dashed foam crest
+      ctx.strokeStyle = "rgba(232, 255, 255, 0.85)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 10]);
+      ctx.lineDashOffset = -tb.phase * 8;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, start + 0.04, end - 0.04);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.restore();
+    }
+  }
+
   function render() {
     ctx.save();
     if (shakeTime > 0) {
@@ -1239,6 +1339,7 @@
 
     drawBackground();
     drawOrbs();
+    drawTideBarriers();
     drawTiltingPlatform();
     drawGyroscope();
     drawParticles();
