@@ -1071,6 +1071,20 @@
     pointerActive = false;
   });
 
+  // Mouse wheel rotates the gyroscope rings directly
+  canvas.addEventListener(
+    "wheel",
+    (e) => {
+      if (mode !== "playing") return;
+      e.preventDefault();
+      const delta = Math.sign(e.deltaY) * 0.14;
+      gyro.angle = normalizeAngle(gyro.angle + delta);
+      gyro.innerAngle -= delta * 1.4;
+      gyro.angularVel = delta * 3;
+    },
+    { passive: false }
+  );
+
   startBtn.addEventListener("click", startGame);
   resumeBtn.addEventListener("click", () => setMode("playing"));
   restartPauseBtn.addEventListener("click", startGame);
