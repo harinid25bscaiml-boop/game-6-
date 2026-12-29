@@ -418,6 +418,42 @@
       node.vel += (drive - node.vel) * Math.min(1, dt * 6);
       node.vel *= Math.pow(0.25, dt);
       node.angle = normalizeAngle(node.angle + node.vel * dt);
+      if (node.repelFlash > 0) node.repelFlash = Math.max(0, node.repelFlash - dt * 3);
+    }
+
+    // Collision detection: prevent identically charged nodes from touching on the same rail (Phase 15)
+    const minSameChargeSep = 0.44;
+    for (let i = 0; i < railNodes.length; i++) {
+      for (let j = i + 1; j < railNodes.length; j++) {
+        const a = railNodes[i];
+        const b = railNodes[j];
+        if (a.symbol !== b.symbol) continue;
+        const diff = normalizeAngle(b.angle - a.angle);
+        const absDiff = Math.abs(diff);
+        if (absDiff < minSameChargeSep) {
+          const dir = diff >= 0 ? 1 : -1;
+          const overlap = (minSameChargeSep - absDiff) * 0.52;
+          a.angle = normalizeAngle(a.angle - dir * overlap);
+          b.angle = normalizeAngle(b.angle + dir * overlap);
+
+          const repelImpulse = 2.4;
+          a.vel = -dir * Math.max(Math.abs(a.vel) * 0.6, repelImpulse);
+          b.vel = dir * Math.max(Math.abs(b.vel) * 0.6, repelImpulse);
+          a.repelFlash = 1;
+          b.repelFlash = 1;
+
+          const midAngle = normalizeAngle(a.angle + diff * 0.5 + gyro.innerAngle);
+          const railR = gyro.radius * 0.62 * 0.68;
+          spawnBurst(
+            centerX + Math.cos(midAngle) * railR,
+            centerY + Math.sin(midAngle) * railR,
+            a.color,
+            6,
+            85
+          );
+          playTone(380, 0.08, "triangle", 0.04, 520);
+        }
+      }
     }
 
     // Platform movement & balance connected to gyroscope (Phase 11)
@@ -924,12 +960,13 @@
       }
 
       // Outer energy halo
-      const nHalo = ctx.createRadialGradient(nx, ny, 2, nx, ny, 18 * nodePulse);
-      nHalo.addColorStop(0, node.color);
+      const haloRadius = (node.repelFlash > 0 ? 24 : 18) * nodePulse;
+      const nHalo = ctx.createRadialGradient(nx, ny, 2, nx, ny, haloRadius);
+      nHalo.addColorStop(0, node.repelFlash > 0.2 ? "#ffffff" : node.color);
       nHalo.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = nHalo;
       ctx.beginPath();
-      ctx.arc(nx, ny, 18 * nodePulse, 0, Math.PI * 2);
+      ctx.arc(nx, ny, haloRadius, 0, Math.PI * 2);
       ctx.fill();
 
       // Glowing node core
