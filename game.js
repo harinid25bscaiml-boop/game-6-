@@ -31,6 +31,18 @@
   const STORAGE_KEY = "coral_gyroscope_best_v1";
   const MAX_STABILITY = 4;
 
+  // Level definitions (Phase 17)
+  const LEVELS = {
+    1: {
+      id: 1,
+      name: "Level 1",
+      nodeCount: 2,
+      tideBarriersEnabled: false,
+      joltIntervalScale: 1.35,
+    },
+  };
+  let currentLevel = 1;
+
   // Game state
   let width = 0;
   let height = 0;
@@ -296,6 +308,25 @@
     particles = [];
     tideBarriers = [];
     tideTimer = 3.5;
+    const levelCfg = LEVELS[currentLevel] || LEVELS[1];
+    railNodes.length = 0;
+    railNodes.push(
+      { angle: 0, vel: 0, color: "#4ef2d2", core: "#e8fffb", symbol: "+", repelFlash: 0 },
+      { angle: Math.PI, vel: 0, color: "#ff6b8b", core: "#ffe4ec", symbol: "−", repelFlash: 0 }
+    );
+    if (levelCfg.nodeCount > 2) {
+      for (let i = 2; i < levelCfg.nodeCount; i++) {
+        const isPos = i % 2 === 0;
+        railNodes.push({
+          angle: (i / levelCfg.nodeCount) * Math.PI * 2,
+          vel: 0,
+          color: isPos ? "#4ef2d2" : "#ff6b8b",
+          core: isPos ? "#e8fffb" : "#ffe4ec",
+          symbol: isPos ? "+" : "−",
+          repelFlash: 0,
+        });
+      }
+    }
     gyro.angle = -Math.PI / 2;
     gyro.angularVel = 0;
     gyro.innerAngularVel = 0;
@@ -536,20 +567,23 @@
       spawnTimer = interval;
     }
 
-    // Update tide barriers that appear and disappear (Phase 16)
-    tideTimer -= dt;
-    if (tideTimer <= 0 && tideBarriers.length < 2) {
-      const startAngle = Math.random() * Math.PI * 2;
-      tideBarriers.push({
-        angle: startAngle,
-        halfSpan: 0.38 + Math.random() * 0.22,
-        radiusOffset: 38 + Math.random() * 18,
-        age: 0,
-        duration: 5.5 + Math.random() * 2.5,
-        alpha: 0,
-        phase: Math.random() * Math.PI * 2,
-      });
-      tideTimer = Math.max(3.2, 6.0 - elapsed * 0.015) + Math.random() * 2.0;
+    // Update tide barriers that appear and disappear (Phase 16 & 17)
+    const activeLevel = LEVELS[currentLevel] || LEVELS[1];
+    if (activeLevel.tideBarriersEnabled) {
+      tideTimer -= dt;
+      if (tideTimer <= 0 && tideBarriers.length < 2) {
+        const startAngle = Math.random() * Math.PI * 2;
+        tideBarriers.push({
+          angle: startAngle,
+          halfSpan: 0.38 + Math.random() * 0.22,
+          radiusOffset: 38 + Math.random() * 18,
+          age: 0,
+          duration: 5.5 + Math.random() * 2.5,
+          alpha: 0,
+          phase: Math.random() * Math.PI * 2,
+        });
+        tideTimer = Math.max(3.2, 6.0 - elapsed * 0.015) + Math.random() * 2.0;
+      }
     }
 
     for (let i = tideBarriers.length - 1; i >= 0; i--) {
