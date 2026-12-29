@@ -931,6 +931,84 @@
     ctx.globalAlpha = 1;
   }
 
+  function drawTiltingPlatform() {
+    const platW = Math.min(340, width * 0.44);
+    const platH = 16;
+    const platX = centerX;
+    const platY = Math.min(height - 74, centerY + gyro.radius + 78);
+
+    // Smooth tilt driven by gyroscope orientation with gentle buoyancy sway
+    const sway = Math.sin(performance.now() * 0.0018) * 0.04;
+    const tilt = Math.sin(gyro.angle) * 0.34 + sway;
+
+    ctx.save();
+    ctx.translate(platX, platY);
+
+    // Fulcrum pedestal connecting down to the reef floor
+    const pedGrad = ctx.createLinearGradient(0, 0, 0, height - platY);
+    pedGrad.addColorStop(0, "rgba(255, 209, 102, 0.55)");
+    pedGrad.addColorStop(1, "rgba(10, 54, 74, 0.2)");
+    ctx.strokeStyle = pedGrad;
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(0, 8);
+    ctx.lineTo(0, height - platY);
+    ctx.stroke();
+
+    // Rotate the tilting platform itself
+    ctx.rotate(tilt);
+
+    // Soft aqua underside glow
+    const glow = ctx.createRadialGradient(0, 0, 12, 0, 0, platW * 0.58);
+    glow.addColorStop(0, "rgba(78, 242, 210, 0.22)");
+    glow.addColorStop(1, "rgba(78, 242, 210, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, platW * 0.58, 34, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Main coral-slate platform beam
+    const beamGrad = ctx.createLinearGradient(0, -platH / 2, 0, platH / 2);
+    beamGrad.addColorStop(0, "#1d6f8a");
+    beamGrad.addColorStop(0.5, "#0f4c66");
+    beamGrad.addColorStop(1, "#08293b");
+    ctx.fillStyle = beamGrad;
+    ctx.strokeStyle = "#4ef2d2";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-platW / 2, -platH / 2, platW, platH, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing balance strip on top
+    ctx.strokeStyle = "rgba(78, 242, 210, 0.9)";
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-platW * 0.4, -platH / 2 + 2);
+    ctx.lineTo(platW * 0.4, -platH / 2 + 2);
+    ctx.stroke();
+
+    // Brass end caps
+    ctx.fillStyle = "#ffd166";
+    ctx.beginPath();
+    ctx.arc(-platW / 2 + 8, 0, 5, 0, Math.PI * 2);
+    ctx.arc(platW / 2 - 8, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Central pivot hinge
+    ctx.fillStyle = "#ff9f7f";
+    ctx.beginPath();
+    ctx.arc(0, 0, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffd166";
+    ctx.beginPath();
+    ctx.arc(0, 0, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   function render() {
     ctx.save();
     if (shakeTime > 0) {
@@ -941,6 +1019,7 @@
 
     drawBackground();
     drawOrbs();
+    drawTiltingPlatform();
     drawGyroscope();
     drawParticles();
 
