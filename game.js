@@ -110,6 +110,12 @@
     stabilizedFlash: 0,
   };
 
+  // Energy node rail system (Phase 14)
+  const railNodes = [
+    { angle: 0, vel: 0, color: "#4ef2d2", core: "#e8fffb", symbol: "+" },
+    { angle: Math.PI, vel: 0, color: "#ff6b8b", core: "#ffe4ec", symbol: "−" },
+  ];
+
   // Entities
   let orbs = [];
   let particles = [];
@@ -298,6 +304,10 @@
     platform.joltFlash = 0;
     platform.stabilizeCharge = 0;
     platform.stabilizedFlash = 0;
+    railNodes[0].angle = 0;
+    railNodes[0].vel = 0;
+    railNodes[1].angle = Math.PI;
+    railNodes[1].vel = 0;
     updateHUD();
   }
 
@@ -400,6 +410,15 @@
     const targetInnerVel = -(1.2 + combo * 0.08) - gyro.angularVel * 0.65;
     gyro.innerAngularVel += (targetInnerVel - gyro.innerAngularVel) * Math.min(1, dt * 8);
     gyro.innerAngle = normalizeAngle(gyro.innerAngle + gyro.innerAngularVel * dt);
+
+    // Rail system: energy nodes glide along the inner circular rail when the gyroscope rotates (Phase 14)
+    for (let i = 0; i < railNodes.length; i++) {
+      const node = railNodes[i];
+      const drive = gyro.angularVel * (i === 0 ? 1.15 : -0.95) - gyro.innerAngularVel * 0.35;
+      node.vel += (drive - node.vel) * Math.min(1, dt * 6);
+      node.vel *= Math.pow(0.25, dt);
+      node.angle = normalizeAngle(node.angle + node.vel * dt);
+    }
 
     // Platform movement & balance connected to gyroscope (Phase 11)
     const platSway = Math.sin(elapsed * 1.8) * 0.025;
@@ -854,16 +873,55 @@
       ctx.fill();
     }
 
-    // Two glowing energy nodes with different charge colors (orbiting inside Ring 2)
+    // Circular rail track inside Ring 2 where energy nodes glide (Phase 14)
     const nodeOrbit = innerR * 0.68;
     const nodePulse = 1 + Math.sin(performance.now() * 0.006) * 0.14;
-    const energyNodes = [
-      { angle: 0, color: "#4ef2d2", core: "#e8fffb", symbol: "+" },
-      { angle: Math.PI, color: "#ff6b8b", core: "#ffe4ec", symbol: "−" },
-    ];
-    for (const node of energyNodes) {
+
+    // Rail groove background
+    ctx.strokeStyle = "rgba(8, 41, 59, 0.85)";
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.arc(0, 0, nodeOrbit, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Dual metallic rail edges
+    ctx.strokeStyle = "rgba(130, 248, 255, 0.45)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, nodeOrbit - 3.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, nodeOrbit + 3.5, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Small rail tie brackets
+    ctx.strokeStyle = "rgba(255, 209, 102, 0.5)";
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 8; i++) {
+      const ta = (i * Math.PI) / 4;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(ta) * (nodeOrbit - 4.5), Math.sin(ta) * (nodeOrbit - 4.5));
+      ctx.lineTo(Math.cos(ta) * (nodeOrbit + 4.5), Math.sin(ta) * (nodeOrbit + 4.5));
+      ctx.stroke();
+    }
+
+    // Two glowing energy nodes sliding along the rail
+    for (const node of railNodes) {
       const nx = Math.cos(node.angle) * nodeOrbit;
       const ny = Math.sin(node.angle) * nodeOrbit;
+
+      // Subtle motion trail arc along the rail when moving
+      if (Math.abs(node.vel) > 0.15) {
+        const trailLen = Math.max(-0.8, Math.min(0.8, -node.vel * 0.18));
+        ctx.strokeStyle = node.color;
+        ctx.globalAlpha = Math.min(0.6, Math.abs(node.vel) * 0.15);
+        ctx.lineWidth = 4;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.arc(0, 0, nodeOrbit, node.angle, node.angle + trailLen, trailLen < 0);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
 
       // Outer energy halo
       const nHalo = ctx.createRadialGradient(nx, ny, 2, nx, ny, 18 * nodePulse);
