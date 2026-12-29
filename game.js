@@ -98,11 +98,14 @@
     pulse: 0,
   };
 
-  // Tilting balance platform (Phase 11)
+  // Tilting balance platform (Phase 11 & 12)
   const platform = {
     tilt: 0,
     angularVel: 0,
     xOffset: 0,
+    joltTimer: 4.5,
+    joltForce: 0,
+    joltFlash: 0,
   };
 
   // Entities
@@ -288,6 +291,9 @@
     platform.tilt = 0;
     platform.angularVel = 0;
     platform.xOffset = 0;
+    platform.joltTimer = 4.5;
+    platform.joltForce = 0;
+    platform.joltFlash = 0;
     updateHUD();
   }
 
@@ -395,7 +401,7 @@
     const platSway = Math.sin(elapsed * 1.8) * 0.025;
     const targetTilt = Math.max(
       -0.48,
-      Math.min(0.48, Math.sin(gyro.angle) * 0.34 + gyro.angularVel * 0.04 + platSway)
+      Math.min(0.48, Math.sin(gyro.angle) * 0.34 + gyro.angularVel * 0.04 + platSway + platform.joltForce)
     );
     const springK = 36;
     const damping = 9;
@@ -405,6 +411,30 @@
 
     const targetXOffset = Math.max(-28, Math.min(28, Math.sin(platform.tilt) * 42));
     platform.xOffset += (targetXOffset - platform.xOffset) * Math.min(1, dt * 8);
+
+    // External jolts that tilt the platform unexpectedly (Phase 12)
+    platform.joltForce *= Math.pow(0.08, dt);
+    if (Math.abs(platform.joltForce) < 0.002) platform.joltForce = 0;
+    platform.joltFlash = Math.max(0, platform.joltFlash - dt * 2.4);
+
+    platform.joltTimer -= dt;
+    if (platform.joltTimer <= 0) {
+      const dir = Math.random() < 0.5 ? -1 : 1;
+      const intensity = 0.24 + Math.min(0.2, elapsed * 0.003);
+      platform.joltForce = dir * intensity;
+      platform.angularVel += dir * (2.6 + Math.random() * 1.4);
+      platform.xOffset = Math.max(-32, Math.min(32, platform.xOffset + dir * 12));
+      platform.joltFlash = 1;
+
+      const platW = Math.min(340, width * 0.44);
+      const platY = Math.min(height - 74, centerY + gyro.radius + 78);
+      spawnBurst(centerX + platform.xOffset + dir * (platW * 0.42), platY, "#ff9f68", 10, 120);
+      triggerShake(5, 0.18);
+      playTone(115, 0.22, "triangle", 0.07, 58);
+
+      const minInterval = Math.max(2.4, 3.8 - elapsed * 0.015);
+      platform.joltTimer = minInterval + Math.random() * 2.5;
+    }
 
     // Spawn orbs
     spawnTimer -= dt;
@@ -1003,11 +1033,11 @@
 
     // Main coral-slate platform beam
     const beamGrad = ctx.createLinearGradient(0, -platH / 2, 0, platH / 2);
-    beamGrad.addColorStop(0, "#1d6f8a");
+    beamGrad.addColorStop(0, platform.joltFlash > 0.2 ? "#ff7b6b" : "#1d6f8a");
     beamGrad.addColorStop(0.5, "#0f4c66");
     beamGrad.addColorStop(1, "#08293b");
     ctx.fillStyle = beamGrad;
-    ctx.strokeStyle = "#4ef2d2";
+    ctx.strokeStyle = platform.joltFlash > 0.2 ? "#ff9f68" : "#4ef2d2";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.roundRect(-platW / 2, -platH / 2, platW, platH, 8);
