@@ -17,14 +17,20 @@
   const menuOverlay = document.getElementById("menu-overlay");
   const pauseOverlay = document.getElementById("pause-overlay");
   const gameoverOverlay = document.getElementById("gameover-overlay");
+  const victoryOverlay = document.getElementById("victory-overlay");
 
   const finalScoreEl = document.getElementById("final-score");
   const finalBestEl = document.getElementById("final-best");
+  const victoryScoreEl = document.getElementById("victory-score");
+  const victoryBestEl = document.getElementById("victory-best");
 
   const startBtn = document.getElementById("start-btn");
   const resumeBtn = document.getElementById("resume-btn");
   const restartPauseBtn = document.getElementById("restart-pause-btn");
   const restartBtn = document.getElementById("restart-btn");
+  const menuGameoverBtn = document.getElementById("menu-gameover-btn");
+  const restartVictoryBtn = document.getElementById("restart-victory-btn");
+  const menuVictoryBtn = document.getElementById("menu-victory-btn");
   const pauseBtn = document.getElementById("pause-btn");
   const muteBtn = document.getElementById("mute-btn");
 
@@ -384,8 +390,15 @@
     menuOverlay.classList.toggle("hidden", mode !== "menu");
     pauseOverlay.classList.toggle("hidden", mode !== "paused");
     gameoverOverlay.classList.toggle("hidden", mode !== "gameover");
+    victoryOverlay.classList.toggle("hidden", mode !== "victory");
     hud.classList.toggle("hidden", mode === "menu");
     pauseBtn.textContent = mode === "paused" ? "▶" : "⏸";
+  }
+
+  function goToMenu() {
+    currentLevel = 1;
+    resetGame();
+    setMode("menu");
   }
 
   function startGame() {
@@ -412,6 +425,19 @@
     finalBestEl.textContent = String(bestScore);
     playTone(220, 0.45, "triangle", 0.09, 70);
     setMode("gameover");
+  }
+
+  function victory() {
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem(STORAGE_KEY, String(bestScore));
+    }
+    victoryScoreEl.textContent = String(score);
+    victoryBestEl.textContent = String(bestScore);
+    playTone(523, 0.18, "sine", 0.09, 659);
+    setTimeout(() => playTone(659, 0.22, "sine", 0.09, 784), 140);
+    setTimeout(() => playTone(784, 0.35, "sine", 0.09, 1046), 280);
+    setMode("victory");
   }
 
   // Update loop
@@ -454,7 +480,8 @@
     timeRemaining = Math.max(0, timeRemaining - dt);
     if (timeRemaining <= 0) {
       updateHUD();
-      gameOver();
+      if (stability > 0) victory();
+      else gameOver();
       return;
     }
     gyro.pulse = Math.max(0, gyro.pulse - dt * 2.5);
@@ -1680,6 +1707,9 @@
   resumeBtn.addEventListener("click", () => setMode("playing"));
   restartPauseBtn.addEventListener("click", startGame);
   restartBtn.addEventListener("click", startGame);
+  menuGameoverBtn.addEventListener("click", goToMenu);
+  restartVictoryBtn.addEventListener("click", startGame);
+  menuVictoryBtn.addEventListener("click", goToMenu);
   pauseBtn.addEventListener("click", togglePause);
 
   muteBtn.addEventListener("click", () => {

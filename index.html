@@ -83,7 +83,32 @@
             <span id="final-best" class="summary-value">0</span>
           </div>
         </div>
-        <button id="restart-btn" class="primary-btn">Play Again</button>
+        <div class="btn-row">
+          <button id="restart-btn" class="primary-btn">Restart</button>
+          <button id="menu-gameover-btn" class="secondary-btn">Main Menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Victory Overlay (Phase 22) -->
+    <section id="victory-overlay" class="overlay hidden">
+      <div class="panel compact">
+        <div class="badge">REEF STABILIZED</div>
+        <h2 class="title-sm">Victory!</h2>
+        <div class="summary-stats">
+          <div class="summary-item">
+            <span class="hud-label">FINAL SCORE</span>
+            <span id="victory-score" class="summary-value">0</span>
+          </div>
+          <div class="summary-item">
+            <span class="hud-label">BEST</span>
+            <span id="victory-best" class="summary-value">0</span>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="restart-victory-btn" class="primary-btn">Restart</button>
+          <button id="menu-victory-btn" class="secondary-btn">Main Menu</button>
+        </div>
       </div>
     </section>
   </div>
