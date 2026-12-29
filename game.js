@@ -67,10 +67,12 @@
   let combo = 1;
   let stability = MAX_STABILITY;
   let elapsed = 0;
+  let timeRemaining = 90;
   let spawnTimer = 0;
   let shakeTime = 0;
   let shakeMagnitude = 0;
   let muted = false;
+  let floatingTexts = [];
 
   // Input state
   const keys = { left: false, right: false };
@@ -330,9 +332,11 @@
     combo = 1;
     stability = MAX_STABILITY;
     elapsed = 0;
+    timeRemaining = 90;
     spawnTimer = 0.6;
     orbs = [];
     particles = [];
+    floatingTexts = [];
     tideBarriers = [];
     tideTimer = 3.5;
     const levelCfg = LEVELS[currentLevel] || LEVELS[1];
@@ -447,6 +451,12 @@
     }
 
     elapsed += dt;
+    timeRemaining = Math.max(0, timeRemaining - dt);
+    if (timeRemaining <= 0) {
+      updateHUD();
+      gameOver();
+      return;
+    }
     gyro.pulse = Math.max(0, gyro.pulse - dt * 2.5);
 
     if (shakeTime > 0) {
@@ -594,12 +604,22 @@
       platform.stabilizeCharge = 0;
       platform.stabilizedFlash = 1;
       platform.joltForce = 0;
-      score += 25 * combo;
+      const bonusPts = 25 * combo;
+      score += bonusPts;
+      timeRemaining = Math.min(120, timeRemaining + 5);
       if (score > bestScore) bestScore = score;
       if (stability < MAX_STABILITY) stability += 1;
 
       const platY = Math.min(height - 74, centerY + gyro.radius + 78);
       spawnBurst(centerX + platform.xOffset, platY - 6, "#4ef2d2", 16, 140);
+      floatingTexts.push({
+        x: centerX + platform.xOffset,
+        y: platY - 26,
+        text: `STABILIZED! +${bonusPts}  +5s`,
+        life: 1.25,
+        maxLife: 1.25,
+        color: "#4ef2d2",
+      });
       playTone(540, 0.2, "sine", 0.08, 860);
 
       // Progress Level 1 stabilization objective (Phase 18)
@@ -772,6 +792,17 @@
       p.y += p.vy * dt;
       p.vx *= 0.94;
       p.vy *= 0.94;
+    }
+
+    // Update floating feedback texts (Phase 21)
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.life -= dt;
+      if (ft.life <= 0) {
+        floatingTexts.splice(i, 1);
+        continue;
+      }
+      ft.y -= 38 * dt;
     }
   }
 
@@ -1524,6 +1555,45 @@
     ctx.restore();
   }
 
+  function drawTimerAndFeedback() {
+    if (mode !== "playing") return;
+
+    // Countdown timer pill (Phase 21)
+    const secs = Math.ceil(timeRemaining);
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    const label = `${m}:${String(s).padStart(2, "0")}`;
+    const urgent = timeRemaining <= 15;
+
+    ctx.save();
+    ctx.fillStyle = urgent ? "rgba(85, 18, 36, 0.8)" : "rgba(4, 25, 38, 0.72)";
+    ctx.strokeStyle = urgent ? "#ff6b8b" : "rgba(78, 242, 210, 0.5)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(centerX - 44, 18, 88, 32, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = urgent ? "#ffb3c6" : "#e8fffb";
+    ctx.font = "bold 15px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, centerX, 34);
+
+    // Floating stabilization feedback popups
+    for (const ft of floatingTexts) {
+      const alpha = Math.max(0, ft.life / ft.maxLife);
+      ctx.globalAlpha = alpha;
+      ctx.font = "bold 14px system-ui, sans-serif";
+      ctx.fillStyle = ft.color;
+      ctx.shadowColor = ft.color;
+      ctx.shadowBlur = 8;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.shadowBlur = 0;
+    }
+    ctx.restore();
+  }
+
   function render() {
     ctx.save();
     if (shakeTime > 0) {
@@ -1540,6 +1610,7 @@
     drawParticles();
     drawLevel1Objective();
     drawLevel2Challenge();
+    drawTimerAndFeedback();
 
     ctx.restore();
   }
