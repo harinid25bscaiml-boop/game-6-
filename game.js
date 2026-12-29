@@ -90,6 +90,7 @@
     angle: -Math.PI / 2,
     angularVel: 0,
     innerAngle: 0,
+    innerAngularVel: 0,
     radius: 105,
     thickness: 14,
     // 2 opposite glowing open gates (in radians)
@@ -275,6 +276,7 @@
     particles = [];
     gyro.angle = -Math.PI / 2;
     gyro.angularVel = 0;
+    gyro.innerAngularVel = 0;
     gyro.pulse = 0;
     updateHUD();
   }
@@ -348,26 +350,36 @@
     if (mode !== "playing") return;
 
     elapsed += dt;
-    gyro.innerAngle -= dt * (1.2 + combo * 0.08);
     gyro.pulse = Math.max(0, gyro.pulse - dt * 2.5);
 
     if (shakeTime > 0) {
       shakeTime = Math.max(0, shakeTime - dt);
     }
 
-    // Rotation controls
-    const accel = 16;
-    if (keys.left) gyro.angularVel -= accel * dt;
-    if (keys.right) gyro.angularVel += accel * dt;
+    // Smooth rotation mechanics (Phase 10)
+    const accel = 22;
+    const maxAngularVel = 7.0;
+    const keyInput = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
 
-    if (pointerActive && !keys.left && !keys.right) {
+    if (keyInput !== 0) {
+      pointerActive = false;
+      gyro.angularVel += keyInput * accel * dt;
+    } else if (pointerActive) {
       const diff = normalizeAngle(pointerAngle - gyro.angle);
-      gyro.angle += diff * Math.min(1, dt * 11);
-      gyro.angularVel *= 0.8;
+      const targetVel = Math.max(-maxAngularVel, Math.min(maxAngularVel, diff * 10));
+      gyro.angularVel += (targetVel - gyro.angularVel) * Math.min(1, dt * 12);
     } else {
-      gyro.angularVel *= Math.pow(0.08, dt);
-      gyro.angle = normalizeAngle(gyro.angle + gyro.angularVel * dt);
+      gyro.angularVel *= Math.pow(0.05, dt);
+      if (Math.abs(gyro.angularVel) < 0.005) gyro.angularVel = 0;
     }
+
+    gyro.angularVel = Math.max(-maxAngularVel, Math.min(maxAngularVel, gyro.angularVel));
+    gyro.angle = normalizeAngle(gyro.angle + gyro.angularVel * dt);
+
+    // Inner ring smoothly eases into counter-rotation with player spin
+    const targetInnerVel = -(1.2 + combo * 0.08) - gyro.angularVel * 0.65;
+    gyro.innerAngularVel += (targetInnerVel - gyro.innerAngularVel) * Math.min(1, dt * 8);
+    gyro.innerAngle = normalizeAngle(gyro.innerAngle + gyro.innerAngularVel * dt);
 
     // Spawn orbs
     spawnTimer -= dt;
@@ -937,9 +949,10 @@
     const platX = centerX;
     const platY = Math.min(height - 74, centerY + gyro.radius + 78);
 
-    // Smooth tilt driven by gyroscope orientation with gentle buoyancy sway
-    const sway = Math.sin(performance.now() * 0.0018) * 0.04;
-    const tilt = Math.sin(gyro.angle) * 0.34 + sway;
+    // Smooth tilt driven directly by gyroscope angle + player angular velocity (Phase 11)
+    const sway = Math.sin(performance.now() * 0.0018) * 0.03;
+    const balanceInput = Math.sin(gyro.angle) * 0.32 + gyro.angularVel * 0.035;
+    const tilt = Math.max(-0.48, Math.min(0.48, balanceInput + sway));
 
     ctx.save();
     ctx.translate(platX, platY);
@@ -1071,16 +1084,15 @@
     pointerActive = false;
   });
 
-  // Mouse wheel rotates the gyroscope rings directly
+  // Mouse wheel smoothly imparts angular velocity to the gyroscope rings
   canvas.addEventListener(
     "wheel",
     (e) => {
       if (mode !== "playing") return;
       e.preventDefault();
-      const delta = Math.sign(e.deltaY) * 0.14;
-      gyro.angle = normalizeAngle(gyro.angle + delta);
-      gyro.innerAngle -= delta * 1.4;
-      gyro.angularVel = delta * 3;
+      pointerActive = false;
+      const impulse = Math.sign(e.deltaY) * 2.2;
+      gyro.angularVel = Math.max(-7.0, Math.min(7.0, gyro.angularVel + impulse));
     },
     { passive: false }
   );
