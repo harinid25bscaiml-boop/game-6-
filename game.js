@@ -149,6 +149,12 @@
     completeFlash: 0,
   };
 
+  // Level 2 challenge state (Phase 20)
+  const level2Challenge = {
+    violationFlash: 0,
+    violations: 0,
+  };
+
   // Entities
   let orbs = [];
   let particles = [];
@@ -360,6 +366,8 @@
     level1Objective.stabilizations = 0;
     level1Objective.completed = false;
     level1Objective.completeFlash = 0;
+    level2Challenge.violationFlash = 0;
+    level2Challenge.violations = 0;
     railNodes[0].angle = 0;
     railNodes[0].vel = 0;
     railNodes[1].angle = Math.PI;
@@ -434,6 +442,9 @@
     }
 
     if (mode !== "playing") return;
+    if (level2Challenge.violationFlash > 0) {
+      level2Challenge.violationFlash = Math.max(0, level2Challenge.violationFlash - dt);
+    }
 
     elapsed += dt;
     gyro.pulse = Math.max(0, gyro.pulse - dt * 2.5);
@@ -505,6 +516,10 @@
           b.vel = dir * Math.max(Math.abs(b.vel) * 0.6, repelImpulse);
           a.repelFlash = 1;
           b.repelFlash = 1;
+          if (currentLevel === 2) {
+            level2Challenge.violationFlash = 1.2;
+            level2Challenge.violations += 1;
+          }
 
           const midAngle = normalizeAngle(a.angle + diff * 0.5 + gyro.innerAngle);
           const railR = gyro.radius * 0.62 * 0.68;
@@ -600,6 +615,25 @@
           if (score > bestScore) bestScore = score;
           spawnBurst(centerX, centerY, "#ffd166", 28, 210);
           playTone(660, 0.35, "sine", 0.09, 990);
+
+          // Advance to Level 2 (Phase 19 & 20)
+          currentLevel = 2;
+          const nextCfg = LEVELS[2];
+          railNodes.length = 0;
+          for (let i = 0; i < nextCfg.nodeCount; i++) {
+            const isPos = i % 2 === 0;
+            const railIndex = Math.floor(i / 2) % nextCfg.railCount;
+            railNodes.push({
+              angle: (i / nextCfg.nodeCount) * Math.PI * 2,
+              vel: 0,
+              railIndex,
+              color: isPos ? "#4ef2d2" : "#ff6b8b",
+              core: isPos ? "#e8fffb" : "#ffe4ec",
+              symbol: isPos ? "+" : "−",
+              repelFlash: 0,
+            });
+          }
+          tideTimer = 1.5;
         }
       }
       updateHUD();
@@ -1459,6 +1493,37 @@
     ctx.restore();
   }
 
+  function drawLevel2Challenge() {
+    if (mode !== "playing" || currentLevel !== 2) return;
+    const boxW = 310;
+    const boxH = 52;
+    const bx = centerX - boxW / 2;
+    const by = 78;
+    const warn = level2Challenge.violationFlash > 0;
+
+    ctx.save();
+    ctx.fillStyle = warn ? "rgba(85, 18, 36, 0.82)" : "rgba(4, 25, 38, 0.72)";
+    ctx.strokeStyle = warn ? "#ff6b8b" : "rgba(125, 249, 255, 0.55)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, boxW, boxH, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "600 12px system-ui, sans-serif";
+    ctx.fillStyle = "#7df9ff";
+    ctx.fillText("Level 2 · Tide Barriers Active", centerX, by + 17);
+    ctx.fillStyle = warn ? "#ffb3c6" : "#d8f3ff";
+    ctx.fillText(
+      warn ? "⚠ Keep identical charges apart on same rail!" : "Keep identical charges separated on each rail",
+      centerX,
+      by + 36
+    );
+    ctx.restore();
+  }
+
   function render() {
     ctx.save();
     if (shakeTime > 0) {
@@ -1474,6 +1539,7 @@
     drawGyroscope();
     drawParticles();
     drawLevel1Objective();
+    drawLevel2Challenge();
 
     ctx.restore();
   }
@@ -1528,6 +1594,9 @@
     "wheel",
     (e) => {
       if (mode !== "playing") return;
+    if (level2Challenge.violationFlash > 0) {
+      level2Challenge.violationFlash = Math.max(0, level2Challenge.violationFlash - dt);
+    }
       e.preventDefault();
       pointerActive = false;
       const impulse = Math.sign(e.deltaY) * 2.2;
