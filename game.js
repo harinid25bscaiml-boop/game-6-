@@ -98,6 +98,13 @@
     pulse: 0,
   };
 
+  // Tilting balance platform (Phase 11)
+  const platform = {
+    tilt: 0,
+    angularVel: 0,
+    xOffset: 0,
+  };
+
   // Entities
   let orbs = [];
   let particles = [];
@@ -278,6 +285,9 @@
     gyro.angularVel = 0;
     gyro.innerAngularVel = 0;
     gyro.pulse = 0;
+    platform.tilt = 0;
+    platform.angularVel = 0;
+    platform.xOffset = 0;
     updateHUD();
   }
 
@@ -380,6 +390,21 @@
     const targetInnerVel = -(1.2 + combo * 0.08) - gyro.angularVel * 0.65;
     gyro.innerAngularVel += (targetInnerVel - gyro.innerAngularVel) * Math.min(1, dt * 8);
     gyro.innerAngle = normalizeAngle(gyro.innerAngle + gyro.innerAngularVel * dt);
+
+    // Platform movement & balance connected to gyroscope (Phase 11)
+    const platSway = Math.sin(elapsed * 1.8) * 0.025;
+    const targetTilt = Math.max(
+      -0.48,
+      Math.min(0.48, Math.sin(gyro.angle) * 0.34 + gyro.angularVel * 0.04 + platSway)
+    );
+    const springK = 36;
+    const damping = 9;
+    const tiltAcc = (targetTilt - platform.tilt) * springK - platform.angularVel * damping;
+    platform.angularVel += tiltAcc * dt;
+    platform.tilt = Math.max(-0.52, Math.min(0.52, platform.tilt + platform.angularVel * dt));
+
+    const targetXOffset = Math.max(-28, Math.min(28, Math.sin(platform.tilt) * 42));
+    platform.xOffset += (targetXOffset - platform.xOffset) * Math.min(1, dt * 8);
 
     // Spawn orbs
     spawnTimer -= dt;
@@ -946,13 +971,9 @@
   function drawTiltingPlatform() {
     const platW = Math.min(340, width * 0.44);
     const platH = 16;
-    const platX = centerX;
+    const platX = centerX + platform.xOffset;
     const platY = Math.min(height - 74, centerY + gyro.radius + 78);
-
-    // Smooth tilt driven directly by gyroscope angle + player angular velocity (Phase 11)
-    const sway = Math.sin(performance.now() * 0.0018) * 0.03;
-    const balanceInput = Math.sin(gyro.angle) * 0.32 + gyro.angularVel * 0.035;
-    const tilt = Math.max(-0.48, Math.min(0.48, balanceInput + sway));
+    const tilt = platform.tilt;
 
     ctx.save();
     ctx.translate(platX, platY);
@@ -1001,6 +1022,17 @@
     ctx.moveTo(-platW * 0.4, -platH / 2 + 2);
     ctx.lineTo(platW * 0.4, -platH / 2 + 2);
     ctx.stroke();
+
+    // Sliding balance indicator node driven by platform tilt
+    const indicatorX = Math.max(-platW * 0.36, Math.min(platW * 0.36, Math.sin(tilt) * platW * 0.72));
+    const balanced = Math.abs(tilt) < 0.08;
+    ctx.fillStyle = balanced ? "#4ef2d2" : "#ffd166";
+    ctx.shadowColor = balanced ? "#4ef2d2" : "#ff9f68";
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(indicatorX, -platH / 2 + 2, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
 
     // Brass end caps
     ctx.fillStyle = "#ffd166";
