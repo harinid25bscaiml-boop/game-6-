@@ -31,14 +31,25 @@
   const STORAGE_KEY = "coral_gyroscope_best_v1";
   const MAX_STABILITY = 4;
 
-  // Level definitions (Phase 17)
+  // Level definitions (Phase 17 & 19)
   const LEVELS = {
     1: {
       id: 1,
       name: "Level 1",
       nodeCount: 2,
+      railCount: 1,
       tideBarriersEnabled: false,
       joltIntervalScale: 1.35,
+      swayScale: 1.0,
+    },
+    2: {
+      id: 2,
+      name: "Level 2",
+      nodeCount: 4,
+      railCount: 2,
+      tideBarriersEnabled: true,
+      joltIntervalScale: 0.72,
+      swayScale: 1.8,
     },
   };
   let currentLevel = 1;
@@ -320,22 +331,18 @@
     tideTimer = 3.5;
     const levelCfg = LEVELS[currentLevel] || LEVELS[1];
     railNodes.length = 0;
-    railNodes.push(
-      { angle: 0, vel: 0, color: "#4ef2d2", core: "#e8fffb", symbol: "+", repelFlash: 0 },
-      { angle: Math.PI, vel: 0, color: "#ff6b8b", core: "#ffe4ec", symbol: "−", repelFlash: 0 }
-    );
-    if (levelCfg.nodeCount > 2) {
-      for (let i = 2; i < levelCfg.nodeCount; i++) {
-        const isPos = i % 2 === 0;
-        railNodes.push({
-          angle: (i / levelCfg.nodeCount) * Math.PI * 2,
-          vel: 0,
-          color: isPos ? "#4ef2d2" : "#ff6b8b",
-          core: isPos ? "#e8fffb" : "#ffe4ec",
-          symbol: isPos ? "+" : "−",
-          repelFlash: 0,
-        });
-      }
+    for (let i = 0; i < levelCfg.nodeCount; i++) {
+      const isPos = i % 2 === 0;
+      const railIndex = levelCfg.railCount > 1 ? Math.floor(i / 2) % levelCfg.railCount : 0;
+      railNodes.push({
+        angle: (i / levelCfg.nodeCount) * Math.PI * 2,
+        vel: 0,
+        railIndex,
+        color: isPos ? "#4ef2d2" : "#ff6b8b",
+        core: isPos ? "#e8fffb" : "#ffe4ec",
+        symbol: isPos ? "+" : "−",
+        repelFlash: 0,
+      });
     }
     gyro.angle = -Math.PI / 2;
     gyro.angularVel = 0;
@@ -484,7 +491,7 @@
       for (let j = i + 1; j < railNodes.length; j++) {
         const a = railNodes[i];
         const b = railNodes[j];
-        if (a.symbol !== b.symbol) continue;
+        if (a.symbol !== b.symbol || a.railIndex !== b.railIndex) continue;
         const diff = normalizeAngle(b.angle - a.angle);
         const absDiff = Math.abs(diff);
         if (absDiff < minSameChargeSep) {
@@ -513,8 +520,9 @@
       }
     }
 
-    // Platform movement & balance connected to gyroscope (Phase 11)
-    const platSway = Math.sin(elapsed * 1.8) * 0.025;
+    // Platform movement & balance connected to gyroscope (Phase 11 & 19)
+    const lvl = LEVELS[currentLevel] || LEVELS[1];
+    const platSway = Math.sin(elapsed * (1.8 * lvl.swayScale)) * (0.025 * lvl.swayScale);
     const targetTilt = Math.max(
       -0.48,
       Math.min(0.48, Math.sin(gyro.angle) * 0.34 + gyro.angularVel * 0.04 + platSway + platform.joltForce)
@@ -548,8 +556,8 @@
       triggerShake(5, 0.18);
       playTone(115, 0.22, "triangle", 0.07, 58);
 
-      const minInterval = Math.max(2.4, 3.8 - elapsed * 0.015);
-      platform.joltTimer = minInterval + Math.random() * 2.5;
+      const minInterval = Math.max(2.4, 3.8 - elapsed * 0.015) * lvl.joltIntervalScale;
+      platform.joltTimer = minInterval + Math.random() * 2.5 * lvl.joltIntervalScale;
     }
 
     // Stabilization system: correct gyroscope adjustments steady the platform (Phase 13)
@@ -1039,40 +1047,44 @@
       ctx.fill();
     }
 
-    // Circular rail track inside Ring 2 where energy nodes glide (Phase 14)
-    const nodeOrbit = innerR * 0.68;
+    // Circular rail track(s) inside Ring 2 where energy nodes glide (Phase 14 & 19)
+    const activeLvl = LEVELS[currentLevel] || LEVELS[1];
+    const railRadii = activeLvl.railCount > 1 ? [innerR * 0.56, innerR * 0.82] : [innerR * 0.68];
     const nodePulse = 1 + Math.sin(performance.now() * 0.006) * 0.14;
 
-    // Rail groove background
-    ctx.strokeStyle = "rgba(8, 41, 59, 0.85)";
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.arc(0, 0, nodeOrbit, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Dual metallic rail edges
-    ctx.strokeStyle = "rgba(130, 248, 255, 0.45)";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(0, 0, nodeOrbit - 3.5, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(0, 0, nodeOrbit + 3.5, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Small rail tie brackets
-    ctx.strokeStyle = "rgba(255, 209, 102, 0.5)";
-    ctx.lineWidth = 1.5;
-    for (let i = 0; i < 8; i++) {
-      const ta = (i * Math.PI) / 4;
+    for (const nodeOrbit of railRadii) {
+      // Rail groove background
+      ctx.strokeStyle = "rgba(8, 41, 59, 0.85)";
+      ctx.lineWidth = 8;
       ctx.beginPath();
-      ctx.moveTo(Math.cos(ta) * (nodeOrbit - 4.5), Math.sin(ta) * (nodeOrbit - 4.5));
-      ctx.lineTo(Math.cos(ta) * (nodeOrbit + 4.5), Math.sin(ta) * (nodeOrbit + 4.5));
+      ctx.arc(0, 0, nodeOrbit, 0, Math.PI * 2);
       ctx.stroke();
+
+      // Dual metallic rail edges
+      ctx.strokeStyle = "rgba(130, 248, 255, 0.45)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, nodeOrbit - 3.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, nodeOrbit + 3.5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Small rail tie brackets
+      ctx.strokeStyle = "rgba(255, 209, 102, 0.5)";
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 8; i++) {
+        const ta = (i * Math.PI) / 4;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ta) * (nodeOrbit - 4.5), Math.sin(ta) * (nodeOrbit - 4.5));
+        ctx.lineTo(Math.cos(ta) * (nodeOrbit + 4.5), Math.sin(ta) * (nodeOrbit + 4.5));
+        ctx.stroke();
+      }
     }
 
-    // Two glowing energy nodes sliding along the rail
+    // Glowing energy nodes sliding along their assigned rail
     for (const node of railNodes) {
+      const nodeOrbit = railRadii[node.railIndex || 0] || railRadii[0];
       const nx = Math.cos(node.angle) * nodeOrbit;
       const ny = Math.sin(node.angle) * nodeOrbit;
 
