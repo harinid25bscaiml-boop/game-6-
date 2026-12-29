@@ -403,6 +403,7 @@
 
   function startGame() {
     ensureAudio();
+    currentLevel = 1;
     resetGame();
     setMode("playing");
     playTone(320, 0.25, "sine", 0.07, 520);
@@ -1657,12 +1658,21 @@
   window.addEventListener("resize", resize);
 
   window.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = true;
-    if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = true;
+    if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+      if (e.key === "ArrowLeft") e.preventDefault();
+      keys.left = true;
+    }
+    if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+      if (e.key === "ArrowRight") e.preventDefault();
+      keys.right = true;
+    }
     if (e.key === "p" || e.key === "P" || e.key === "Escape") {
       if (mode === "playing" || mode === "paused") togglePause();
     }
-    if (e.key === " " && mode === "menu") startGame();
+    if (e.key === " " && mode === "menu") {
+      e.preventDefault();
+      startGame();
+    }
   });
 
   window.addEventListener("keyup", (e) => {
